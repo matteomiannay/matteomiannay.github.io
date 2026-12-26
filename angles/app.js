@@ -9,7 +9,7 @@ if (KEEP) try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; 
 delete S.hold; if (S.cur && S.cur.race && !S.cur.race.t0) S.cur = null; // course d'une ancienne version
 for (const x of S.scores) { const w = x.n.trim().toLowerCase(); if (!S.mine.includes(w)) S.mine.push(w); } // pseudos déjà utilisés ici
 S.queue = S.queue.filter(q => /^(defi-\d+|sprint-[CLOM])$/.test(q.k));
-const save = () => { if (KEEP) try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const save = () => { if (KEEP) try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} cloud(); };
 const id = (c, l) => c + '-' + l, star = n => '★'.repeat(n) + '☆'.repeat(3 - n), any = n => Math.floor(Math.random() * n);
 const count = c => CH[c].lv.filter((_, l) => S.done[id(c, l)]).length;
 const chOpen = c => c <= S.open || count(c - 1) >= 4;
@@ -153,24 +153,117 @@ function step(ok) {
    sinon sur cet appareil. Un score non envoyé attend dans S.queue. Ligne : { k, n, v, e } */
 const NET = window.CLASSEMENT && CLASSEMENT.url && CLASSEMENT.cle ? CLASSEMENT : null;
 let LIVE = null, note = '', busy = null;
-const data = () => LIVE ? [...LIVE, ...S.queue] : S.scores;
-const api = async (path, body) => {
-  const c = new AbortController(), t = setTimeout(() => c.abort(), 8000);
+const data = () => LIVE ? [...LIVE, ...S.queue, ...S.scores.filter(x => !x.n)] : S.scores;
+/* ---------- compte facultatif ----------
+   Pseudo et mot de passe, gérés par Supabase Auth (le mot de passe n'est jamais gardé ici).
+   Supabase demande un e-mail : on en fabrique un, sans boîte aux lettres, à partir du pseudo. */
+const AK = 'chasse-angles-compte', DOM = 'joueurs.matteomiannay.github.io';
+let AU = null, timer = 0, last = '', going = null, renew = null, state = '';
+try { AU = NET && JSON.parse(localStorage.getItem(AK) || 'null'); } catch (e) {}
+const keep = a => { AU = a; try { a ? localStorage.setItem(AK, JSON.stringify(a)) : localStorage.removeItem(AK); } catch (e) {} };
+const mailOf = async who => { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(low(who).normalize('NFC'))); return 'j' + [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 40) + '@' + DOM; };
+async function http(path, o = {}) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 9000);
   try {
-    const r = await fetch(NET.url.replace(/\/+$/, '') + '/rest/v1/' + path, { method: body ? 'POST' : 'GET', body: body && JSON.stringify(body), signal: c.signal, headers: { apikey: NET.cle, 'Content-Type': 'application/json', Prefer: 'return=minimal' } });
-    if (!r.ok) throw Error(r.status); return body ? null : await r.json();
+    const r = await fetch(NET.url.replace(/\/+$/, '') + path, { method: o.method || (o.body ? 'POST' : 'GET'), body: o.body && JSON.stringify(o.body), signal: c.signal,
+      headers: { apikey: NET.cle, 'Content-Type': 'application/json', Prefer: o.prefer || 'return=minimal', ...(o.token ? { Authorization: 'Bearer ' + o.token } : {}) } });
+    const x = await r.text(); let j = null; try { j = x ? JSON.parse(x) : null; } catch (e) {}
+    if (!r.ok) throw Object.assign(Error(r.status), { status: r.status, code: j && (j.error_code || j.code) }); return j;
   } finally { clearTimeout(t); }
-};
+}
+const session = (a, who) => ({ t: a.access_token, r: a.refresh_token, x: Date.now() + (a.expires_in || 3600) * 1000, id: a.user.id, n: who });
+async function token() {
+  if (!AU) return null;
+  if (AU.x > Date.now() + 60000) return AU.t;
+  const old = AU;
+  return renew ||= http('/auth/v1/token?grant_type=refresh_token', { body: { refresh_token: old.r } }).then(a => { keep(session(a, old.n)); return AU.t; })
+    .catch(e => { if (e.status >= 400 && e.status < 500 && e.status !== 429) { keep(null); S.pseudo = ''; } throw e; }).finally(() => { renew = null; });
+}
+const api = async (path, body, o = {}) => http('/rest/v1/' + path, { ...o, body, token: await token() });
+
+/* progression : on fusionne toujours avec ce qui est en ligne, en gardant le meilleur des deux */
+const MAXS = ['done', 'pb', 'cours', 'best'], num = v => Number.isFinite(+v) ? +v : 0;
+const pack = () => JSON.stringify({ z: S.z || 0, open: S.open, ...Object.fromEntries([...MAXS, 'tries'].map(k => [k, S[k]])), mix: { n: S.mix.n, run: S.mix.run, best: S.mix.best } });
+function merge(c) {
+  if (!c || typeof c !== 'object') return;
+  for (const k in c.tries || {}) S.tries[k] = 1;
+  const cz = num(c.z), z = S.z || 0; if (cz < z) return; // remise à zéro plus récente ici
+  if (cz > z) { S.z = cz; S.open = 0; for (const k of MAXS) S[k] = {}; Object.assign(S.mix, { n: 0, run: 0, best: 0 }); }
+  S.open = Math.max(S.open, num(c.open)); for (const k of MAXS) for (const i in c[k] || {}) S[k][i] = Math.max(num(S[k][i]), num(c[k][i]));
+  const m = c.mix || {}; if (num(m.n) > S.mix.n) { S.mix.n = num(m.n); S.mix.run = num(m.run); } S.mix.best = Math.max(S.mix.best, num(m.best));
+}
+function cloud() { if (NET && AU && pack() !== last) { clearTimeout(timer); timer = setTimeout(push, 2500); } }
+function push() {
+  return going ||= (async () => {
+    try {
+      const who = AU && AU.id; if (!who) return;
+      const a = await api('progressions?select=donnees'); if (!AU || AU.id !== who) return;
+      const was = pack(); merge(a[0] && a[0].donnees); const now = pack();
+      if (!a[0] || JSON.stringify(a[0].donnees) !== now) await api('progressions?on_conflict=joueur', { joueur: who, donnees: JSON.parse(now) }, { prefer: 'resolution=merge-duplicates,return=minimal' });
+      last = now; state = 'Progression sauvegardée.'; save(); if (was !== now && !p && !$('map').hidden && document.activeElement.tagName !== 'INPUT') { const y = scrollY; map(); scrollTo(0, y); }
+    } catch (e) { state = 'Sauvegarde en ligne impossible pour l\'instant : la progression reste sur cet appareil et sera envoyée plus tard.'; }
+    finally { going = null; if ($('etat')) $('etat').textContent = state; who(); }
+  })();
+}
+// bouton de l'accueil
+function who() { const b = $('acct'); b.hidden = !NET; b.textContent = AU ? AU.n : 'Compte (facultatif)'; }
+async function enter(a, name) {
+  keep(session(a, name)); const id = AU.id;
+  if (S.qui && S.qui !== id) S = structuredClone(FRESH); // la progression locale est celle d'un autre compte
+  S.qui = id; S.pseudo = name;
+  for (const o of [S.tries, S.held]) for (const k of Object.keys(o)) if (k.endsWith('|')) { o[k + low(name)] = o[k]; if (o[k].race) o[k].race.who = name; delete o[k]; }
+  for (const x of S.scores) if (!x.n) { x.n = name; S.queue.push({ ...x }); }
+  save(); await push(); pull();
+}
+const RULES = `<p>Le jeu est entièrement accessible sans compte. Le compte est <b>facultatif</b> et ne sert qu'à deux choses :</p><ul><li>sauvegarder la progression, pour la retrouver sur un autre appareil ;</li><li>figurer dans les classements.</li></ul>`;
+function account(mode = 'new', msg = '') {
+  show('less'); p = null; S.cur = null; lesson = null; save(); scrollTo(0, 0);
+  const top = `<div class="bar"><button data-home="${S.tab}" aria-label="Retour"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M15 4 7 12l8 8"/></svg></button><b>Compte</b></div>`;
+  if (AU) {
+    $('less').innerHTML = top + `<section class="tier t1"><div class="wrap acc"><h2 class="cl">${esc(AU.n)}</h2><p id="etat" role="status">${state}</p><div class="btns"><button class="big" id="out">Se déconnecter</button></div>
+<form id="chg"><h3>Changer de mot de passe</h3><label for="np">Nouveau mot de passe</label><input id="np" type="password" minlength="8" maxlength="72" autocomplete="new-password" required><div class="btns"><button class="line">Changer</button></div><p id="err" role="alert"></p></form>
+<h3>Supprimer le compte</h3><p>Le pseudo, la progression en ligne et les scores sont effacés définitivement.</p><div class="btns"><button class="line" id="del">Supprimer le compte</button></div></div></section>`;
+    $('out').onclick = async () => { $('out').disabled = true; clearTimeout(timer); await push(); try { await http('/auth/v1/logout?scope=local', { body: {}, token: await token() }); } catch (e) {} leave(); };
+    $('chg').onsubmit = async e => { e.preventDefault(); try { await http('/auth/v1/user', { method: 'PUT', body: { password: $('np').value }, token: await token() }); $('np').value = ''; $('err').textContent = 'Mot de passe changé.'; } catch (x) { $('err').textContent = explain(x); } };
+    $('del').onclick = async () => {
+      const b = $('del'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Confirmer la suppression définitive'; return; }
+      b.disabled = true; clearTimeout(timer); if (going) await going;
+      try { await api('rpc/supprimer_compte', {}); leave(); } catch (x) { b.disabled = false; $('err').textContent = 'Suppression impossible pour l\'instant.'; }
+    };
+    return;
+  }
+  const nw = mode === 'new';
+  $('less').innerHTML = top + `<section class="tier t1"><div class="wrap acc">${RULES}<div class="chips" role="group" aria-label="Action"><button data-acc="new" aria-pressed="${nw}">Créer un compte</button><button data-acc="in" aria-pressed="${!nw}">Se connecter</button></div>
+<form id="log"><label for="un">Pseudo</label><input id="un" name="username" minlength="2" maxlength="16" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+<label for="pw">Mot de passe${nw ? ' (8 caractères au moins)' : ''}</label><input id="pw" name="password" type="password" ${nw ? 'minlength="8"' : ''} maxlength="72" autocomplete="${nw ? 'new-password' : 'current-password'}" required>
+<label class="see"><input type="checkbox" id="see"> Afficher le mot de passe</label>
+${nw ? '<p class="sm">Le pseudo et les scores sont visibles par tous : mieux vaut éviter son vrai nom. Choisissez un mot de passe qui ne sert nulle part ailleurs, et notez-le : aucune adresse e-mail n\'est demandée, il n\'y a donc pas de récupération automatique.</p>' : '<p class="sm">Mot de passe oublié ? Il faut écrire à l\'auteur du site, qui peut en attribuer un nouveau.</p>'}
+<p id="err" role="alert">${msg}</p><div class="btns"><button class="big" id="ok">${nw ? 'Créer le compte' : 'Se connecter'}</button><button type="button" class="line" data-home="${S.tab}">Continuer sans compte</button></div></form></div></section>`;
+  $('see').onchange = e => { $('pw').type = e.target.checked ? 'text' : 'password'; };
+  $('log').onsubmit = async e => {
+    e.preventDefault(); const name = $('un').value.trim().replace(/\s+/g, ' '), pass = $('pw').value;
+    if (name.length < 2) { $('err').textContent = 'Il faut un pseudo d\'au moins 2 caractères.'; return; }
+    $('ok').disabled = true; $('err').textContent = 'Connexion en cours…';
+    try {
+      const email = await mailOf(name), a = await http(nw ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password', { body: { email, password: pass, ...(nw ? { data: { pseudo: name } } : {}) } });
+      if (!a.access_token) throw Object.assign(Error(), { code: 'confirm' });
+      await enter(a, (a.user.user_metadata && a.user.user_metadata.pseudo) || name); map(); scrollTo(0, 0);
+    } catch (x) { if ($('ok')) { $('ok').disabled = false; $('err').textContent = explain(x); } }
+  };
+}
+const explain = x => ({ user_already_exists: 'Ce pseudo est déjà pris. Si c\'est le vôtre, choisissez « Se connecter ».', email_exists: 'Ce pseudo est déjà pris.', invalid_credentials: 'Pseudo ou mot de passe incorrect.', weak_password: 'Mot de passe trop simple : il faut au moins 8 caractères.', same_password: 'C\'est déjà le mot de passe actuel.', confirm: 'Les inscriptions ne sont pas encore ouvertes.', signup_disabled: 'Les inscriptions sont fermées pour le moment.' })[x.code] || (x.status === 429 ? 'Trop d\'essais : il faut patienter quelques minutes.' : x.status ? 'Le serveur a refusé la demande.' : 'Connexion impossible : vérifiez le réseau.');
+function leave() { keep(null); S = structuredClone(FRESH); last = ''; state = ''; LIVE = null; save(); map('cours'); scrollTo(0, 0); }
+
 async function sync() {
   note = '';
   try {
-    while (S.queue.length) {
+    while (AU && S.queue.length) {
       const q = S.queue[0];
-      try { await api('scores', { defi: q.k, pseudo: q.n, valeur: q.v, erreurs: q.e }); }
-      catch (e) { if (!/^4/.test(e.message)) throw e; note = e.message === '409' ? `${q.n} a déjà fait ce défi : son premier score reste. En cas d'homonyme, il faut un autre pseudo.` : 'Le classement a refusé ce score.'; }
+      try { await api('scores', { defi: q.k, valeur: q.v, erreurs: q.e }); }
+      catch (e) { if (![400, 409, 422].includes(e.status)) throw e; note = e.status === 409 ? 'Ce défi avait déjà été fait avec ce compte : le premier score reste.' : 'Le classement a refusé ce score.'; }
       S.queue.shift(); save();
     }
-    const all = []; for (let o = 0; ; o += 1000) { const a = await api(`scores?select=defi,pseudo,valeur,erreurs&order=id.asc&limit=1000&offset=${o}`); all.push(...a); if (a.length < 1000) break; }
+    const all = []; for (let o = 0; ; o += 1000) { const a = await api(`classement?select=defi,pseudo,valeur,erreurs&order=id.asc&limit=1000&offset=${o}`); all.push(...a); if (a.length < 1000) break; }
     LIVE = all.map(x => ({ k: String(x.defi), n: String(x.pseudo), v: +x.valeur || 0, e: +x.erreurs || 0 }));
   } catch (e) { note = 'Classement en ligne injoignable pour l\'instant. Rien n\'est perdu : le score sera envoyé à la prochaine visite.'; }
   paint();
@@ -179,6 +272,7 @@ async function sync() {
 function ranking(k) {
   const by = {}, seen = new Set();
   for (const x of data()) {
+    if (!x.n) continue; // joué sans compte : hors classement
     const w = low(x.n), me = by[w];
     if (k === 'tout') { if (!x.k.startsWith('defi-') || seen.has(w + x.k)) continue; seen.add(w + x.k); if (me) { me.v += x.v; me.c++; } else by[w] = { w, n: x.n, v: x.v, c: 1 }; }
     else if (x.k === k && (!me || x.v > me.v || x.v === me.v && x.e < me.e)) by[w] = { w, n: x.n, v: x.v, e: x.e };
@@ -202,12 +296,12 @@ const pull = () => { if (NET && !busy) busy = sync().finally(() => { busy = null
 function finish(r) {
   const k = keyOf(r), sp = r.kind === 'sprint', v = r.log.reduce((a, b) => a + b, 0), row = { k, n: r.who, v, e: r.err };
   const old = sp && ranking(k).find(x => x.w === low(r.who)), rec = sp && v > 0 && (!old || v > old.v || v === old.v && r.err < old.e), ok = r.rk && v > 0 && (!sp || rec);
-  if (ok) { S.scores.push(row); if (NET) S.queue.push(row); }
+  if (ok) { S.scores.push(row); if (AU) S.queue.push(row); }
   S.cur = null; S.tab = 'defis'; p = null; lesson = null; save(); show('less'); scrollTo(0, 0);
   const nx = !sp && Array.from({ length: NB }, (_, j) => (+r.code + j) % NB + 1).find(n => !played('defi-' + n, r.who));
   $('less').innerHTML = `<div class="bar"><button data-home="defis" aria-label="Retour aux défis"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M15 4 7 12l8 8"/></svg></button><b>${nameOf(r)}</b></div>
-<section class="res"><div><p>${sp ? 'Figures résolues' : 'Points gagnés'}</p><strong>${v}</strong><p>${r.err ? pl(r.err, 'erreur') : 'Aucune erreur'}${r.skip ? `, ${pl(r.skip, 'figure')} passée${r.skip > 1 ? 's' : ''}` : ''}. ${sp ? rec ? old ? 'Nouveau record !' : 'Premier sprint enregistré !' : v ? `Le record reste à ${old.v}.` : '' : !r.rk ? 'Entraînement : le premier score reste au classement.' : v ? `Bien joué, ${esc(r.who)} !` : ''}</p>
-<div class="btns">${sp ? `<button class="big" data-race="sprint">Rejouer</button>` : nx ? `<button class="big" data-race="defi" data-n="${nx}">Défi ${nx}</button>` : ''}<button class="line" data-home="defis">Tous les défis</button></div></div></section>
+<section class="res"><div><p>${sp ? 'Figures résolues' : 'Points gagnés'}</p><strong>${v}</strong><p>${r.err ? pl(r.err, 'erreur') : 'Aucune erreur'}${r.skip ? `, ${pl(r.skip, 'figure')} passée${r.skip > 1 ? 's' : ''}` : ''}. ${sp ? rec ? old ? 'Nouveau record !' : 'Premier sprint enregistré !' : v ? `Le record reste à ${old.v}.` : '' : !r.rk ? 'Entraînement : le premier score reste au classement.' : v ? `Bien joué${r.who ? ', ' + esc(r.who) : ''} !` : ''}${ok && NET && !AU ? ' Score gardé sur cet appareil : avec un compte, facultatif, il rejoint le classement.' : ''}</p>
+<div class="btns">${sp ? `<button class="big" data-race="sprint">Rejouer</button>` : nx ? `<button class="big" data-race="defi" data-n="${nx}">Défi ${nx}</button>` : ''}<button class="line" data-home="defis">Tous les défis</button>${ok && NET && !AU ? '<button class="line" data-acc="new">Créer un compte</button>' : ''}</div></div></section>
 <section class="tier t1"><div class="wrap duo top">${sp ? '' : `<div><h2 class="cl">Classement général</h2>${board('tout', 20)}</div>`}<div><h2 class="cl">${nameOf(r)}</h2>${board(k, 20)}</div></div><p class="wrap note" role="status"></p></section>`;
   pull();
 }
@@ -216,15 +310,15 @@ setInterval(() => { // le chrono tourne même si la page est rechargée
   if (r.kind === 'sprint' && left(r) <= 0) return finish(r);
   $('stars').textContent = face(r);
 }, 250);
-PAGE.defis = () => { pull(); return `<section class="tier t0"><div class="wrap duo top"><div class="df"><label for="pseudo">Pseudo</label><input id="pseudo" maxlength="16" autocomplete="nickname" value="${esc(S.pseudo)}"><p id="bad" role="status"></p>
-<h2>30 défis à points</h2><p>Chaque défi compte 5 figures, les mêmes pour tous. Une figure vaut 100, 200 ou 300 points selon le niveau. Elle perd 1 point par seconde et 10 par erreur, mais jamais plus de la moitié. Seul le premier essai compte, et tout s'additionne sous un même pseudo.</p></div><div><h2 class="cl">Classement général</h2>${board('tout', 10)}<p class="note" role="status">${note}</p></div></div><div class="wrap" id="grid">${tiles()}</div></section>
+PAGE.defis = () => { pull(); return `<section class="tier t0"><div class="wrap duo top"><div class="df">${NET ? `<p class="qui">${AU ? `Connecté : <b>${esc(AU.n)}</b>` : 'Jouer est possible sans compte. Pour figurer au classement et sauvegarder la progression, un compte facultatif suffit.'}</p><button class="line" data-acc="new">${AU ? 'Mon compte' : 'Créer un compte ou se connecter'}</button><p></p>` : `<label for="pseudo">Pseudo</label><input id="pseudo" maxlength="16" autocomplete="nickname" value="${esc(S.pseudo)}"><p id="bad" role="status"></p>`}
+<h2>30 défis à points</h2><p>Chaque défi compte 5 figures, les mêmes pour tous. Une figure vaut 100, 200 ou 300 points selon le niveau. Elle perd 1 point par seconde et 10 par erreur, mais jamais plus de la moitié. Seul le premier essai compte, et tout s'additionne.</p></div><div><h2 class="cl">Classement général</h2>${board('tout', 10)}<p class="note" role="status">${note}</p></div></div><div class="wrap" id="grid">${tiles()}</div></section>
 <section class="tier t1"><div class="wrap duo"><div class="df"><h2>Sprint de 3 minutes</h2><p>Le but : résoudre le plus de figures possible. Une erreur ou une figure passée coûte 10 s. Le nombre d'essais est libre, seul le record est gardé.</p><div class="chips" role="group" aria-label="Niveau">${Object.keys(LEV).map(k => `<button data-lev="${k}" aria-pressed="${S.lev === k}">${LEV[k][0]}</button>`).join('')}</div><button class="big" data-race="sprint">Lancer le sprint</button></div><div><h2 class="cl">Records, ${LEV[S.lev][0].toLowerCase()}</h2>${board('sprint-' + S.lev, 10)}</div></div></section>
-<section class="tier t2"><div class="wrap"><p>${NET ? 'Le pseudo et les scores sont visibles par tous les joueurs : mieux vaut éviter son vrai nom.' : 'Ce classement réunit les joueurs de cet appareil.'}</p></div></section>`; };
+<section class="tier t2"><div class="wrap"><p>${NET ? 'Le compte est facultatif : il sert uniquement à sauvegarder la progression et à figurer dans les classements.' : 'Ce classement réunit les joueurs de cet appareil.'}</p></div></section>`; };
 let asked = '';
 function launch(g) {
   const stop = t => { $('bad').textContent = t; $('pseudo').focus(); $('pseudo').scrollIntoView({ block: 'center' }); }, me = low(S.pseudo);
-  if (!S.pseudo) return stop('Il faut d\'abord un pseudo.');
-  if (!S.mine.includes(me)) { // pseudo nouveau sur cet appareil : est-il déjà pris ?
+  if (!NET && !S.pseudo) return stop('Il faut d\'abord un pseudo.');
+  if (!NET && !S.mine.includes(me)) { // pseudo nouveau sur cet appareil : est-il déjà pris ?
     if (asked !== me && data().some(x => low(x.n) === me)) { asked = me; return stop('Ce pseudo est déjà au classement. Si c\'est le vôtre, relancez ; sinon, choisissez-en un autre.'); }
     S.mine.push(me); save();
   }
@@ -239,6 +333,7 @@ function map(tab) {
   $('tabs').innerHTML = TABS.map(([k, t]) => `<button role="tab" id="tab-${k}" data-tab="${k}" aria-selected="${S.tab === k}">${t}</button>`).join('');
   $('tiers').innerHTML = PAGE[S.tab]();
   document.querySelectorAll('[data-th]').forEach(s => thumb(s, s.dataset.th, +s.dataset.seed, s.closest('.pic') ? 1.3 : 1.15));
+  who();
   const n = next(), sum = o => Object.values(o).reduce((a, b) => a + b, 0), tot = sum(S.done) + sum(S.pb);
   $('go').textContent = n ? (tot ? 'Continuer : ' : 'Commencer : ') + `${CH[n[0]].t}, niveau ${n[1] + 1}` : 'Tirer un exercice';
   $('tot').textContent = `${tot} étoile${tot > 1 ? 's' : ''} sur ${CH.length * 18 + PB.length * 3}`;
@@ -267,6 +362,7 @@ function lessonFigs() {
 $('less').onclick = e => {
   const x = e.target.closest('[data-ex]'), g = e.target.closest('[data-th-go]');
   const rc = e.target.closest('[data-race]'); if (rc) return launch(rc);
+  const ac = e.target.closest('[data-acc]'); if (ac) return account(ac.dataset.acc);
   const hm = e.target.closest('[data-home]'); if (hm) { map(hm.dataset.home || 'cours'); scrollTo(0, 0); }
   if (x) { const n = +x.dataset.ex, k = id(lesson, n); if (S.cours[k] >= NEX) S.cours[k] = -1; start('cours', lesson, n); }
   if (g) { const c = +g.dataset.thGo; map('themes'); document.querySelector(`.sec[data-c="${c}"]`).closest('.ch').scrollIntoView({ block: 'center' }); }
@@ -473,6 +569,7 @@ const tap = e => {
   if (q && !q.disabled) start('pb', +q.dataset.pb, 0);
   if (r) { const n = +r.dataset.tier, a = S.mix.tiers; S.mix.tiers = a.includes(n) ? a.length > 1 ? a.filter(x => x !== n) : a : [...a, n]; const y = scrollY; map(); scrollTo(0, y); }
   if (at('#draw')) mix();
+  if (at('[data-acc]')) return account();
   const g = at('[data-race]'), v = at('[data-lev]'), b = at('[data-sub]');
   if (b) { S.sub = b.dataset.sub; const y = scrollY; map(); scrollTo(0, y); }
   if (v) { S.lev = v.dataset.lev; const y = scrollY; map(); scrollTo(0, y); }
@@ -481,12 +578,17 @@ const tap = e => {
 $('tiers').onclick = tap;
 $('tiers').onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.sec')) { e.preventDefault(); tap(e); } };
 $('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; map(b.dataset.tab); const y = document.querySelector('nav').offsetTop, h = document.querySelector('.hero').offsetHeight; if (scrollY > h) scrollTo(0, h); $('tab-' + S.tab).focus({ preventScroll: true }); };
+$('acct').onclick = () => account();
 $('go').onclick = () => { const n = next(); n ? start('lv', ...n) : mix(); };
 $('back').onclick = () => { const c = S.cur; if (c.race) { if (c.race.kind === 'defi') S.held[keyOf(c.race) + '|' + low(c.race.who)] = c; // on pourra reprendre
    map('defis'); return scrollTo(0, document.querySelector('.hero').offsetHeight); } if (c.mode === 'cours') return learn(c.c, c.l); map({ pb: 'pb', mix: 'mix' }[c.mode] || 'themes'); const e = c.mode === 'mix' ? null : c.mode === 'pb' ? document.querySelector(`[data-pb="${c.c}"]`) : document.querySelector(`.sec[data-c="${c.c}"]`); if (e) (e.closest('.ch') || e).scrollIntoView({ block: 'center' }); else scrollTo(0, 0); };
 $('again').onclick = () => { const c = S.cur; if (c.mode === 'mix') return mix(); if (c.mode === 'inf' && !c.won) c.run = 0; start(c.mode, c.c, c.l); };
-$('reset').onclick = e => { const b = e.target; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Effacer toute la progression ?'; return; } S = { ...structuredClone(FRESH), tries: S.tries, scores: S.scores, held: S.held, pseudo: S.pseudo, mine: S.mine, queue: S.queue }; map(); scrollTo(0, 0); };
+$('reset').onclick = e => { const b = e.target; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Effacer toute la progression ?'; return; } S = { ...structuredClone(FRESH), z: Date.now(), qui: S.qui, tries: S.tries, scores: S.scores, held: S.held, pseudo: S.pseudo, mine: S.mine, queue: S.queue }; map(); scrollTo(0, 0); };
 const ro = new ResizeObserver(() => { if (p) draw(); }); ro.observe($('board'));
 addEventListener('resize', () => { if (lesson !== null && !$('less').hidden) lessonFigs(); });
+if (NET) { // session d'abord, puis synchronisation ; aussi au retour sur la page
+  S.pseudo = AU ? AU.n : ''; if (AU) push();
+  document.addEventListener('visibilitychange', () => { if (AU && document.visibilityState === 'visible' && !p) push(); });
+}
 if (S.cur && (S.cur.mode === 'pb' ? PB : CH)[S.cur.c]) start(S.cur.mode, S.cur.c, S.cur.l, S.cur); else map();
 }

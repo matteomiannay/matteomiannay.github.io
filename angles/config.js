@@ -1,5 +1,4 @@
-/* Classement en ligne : colle ici les deux valeurs de ton projet Supabase
-   (Project Settings, puis API). La clé attendue est la clé PUBLIQUE
-   (« publishable » ou « anon »). Ne mets jamais la clé secrète ici.
-   Laisse vide pour garder un classement par appareil. */
+/* Comptes et classement en ligne : les deux valeurs du projet Supabase.
+   La clé est la clé PUBLIQUE (« publishable » ou « anon »), jamais la clé secrète.
+   Laisser vide : le jeu marche sans compte, avec un classement par appareil. */
 window.CLASSEMENT = { url: '', cle: '' };

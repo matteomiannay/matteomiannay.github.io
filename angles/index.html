@@ -42,7 +42,7 @@ nav button[aria-selected=true]{background:var(--yel);color:#10182b}
 </style>
 <main id="map">
 <div class="retour"><a class="brand" href="../index.html">Matteo <i>Miannay</i></a><div role="navigation" aria-label="Navigation du site"><a href="../index.html">Accueil</a><a href="../recherche.html">Recherche</a><a href="../agregation.html">Agrégation</a><a href="../enseignement.html">Enseignement</a><a href="../autres.html">Autres</a><a href="./" aria-current="page">Jeu</a></div></div>
-<header class="hero"><div><h1>Chasse aux angles</h1><button class="cta" id="go">Commencer</button></div>
+<header class="hero"><div><h1>Chasse aux angles</h1><button class="cta" id="go">Commencer</button><button class="line" id="acct" hidden></button></div>
 <svg viewBox="0 0 600 360" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
 <path d="M60 360 L250 40 L560 360Z" fill="#fff"/>
 <path d="M250 40 L163.200 186.200 A170 170 0 0 0 268 209Z" fill="#d92b1c"/><path d="M250 40 L268 209 A170 170 0 0 0 368.300 162.100Z" fill="#f7bd16"/>
@@ -76,6 +76,8 @@ nav button[aria-selected=true]{background:var(--yel);color:#10182b}
 .mix dl{display:flex;gap:30px;margin:20px 0 0}.mix dt{font-size:16px}.mix dd{margin:0;font-size:44px;line-height:1;font-weight:700}
 .mix .pic{background:var(--paper);border:2px solid #10182b;border-radius:4px}.mix .pic svg{display:block;width:100%;aspect-ratio:1.300}
 @media(min-width:760px){.mix{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.acc{max-width:620px!important;margin-inline:auto}.acc ul{margin:10px 0 18px;padding-left:22px}.acc label{margin-top:14px}.acc h3{margin-top:34px}.acc .sm{font-size:16px;margin-top:14px}.acc .see{display:flex;align-items:center;gap:10px;font-weight:400;min-height:44px}.see input{width:22px;min-height:22px;flex:none}#err{min-height:1.500em;margin-top:10px;font-weight:600;color:var(--red)}
+#go{margin-right:10px}#acct{margin:16px 0 0;min-height:50px}.qui{margin:0 0 12px!important}
 .sub{padding:16px max(5vw,20px);background:var(--paper);border-bottom:3px solid var(--ink)}.sub div{max-width:1180px;margin:auto;display:flex;gap:8px}.sub button{min-height:46px;padding:0 18px;border:2px solid var(--ink);border-radius:4px;font-weight:600}.sub [aria-pressed=true]{background:var(--wb);border-color:var(--wb);color:#fff}
 .duo{display:grid;gap:26px}@media(min-width:760px){.duo{grid-template-columns:repeat(2,minmax(0,1fr));gap:50px;align-items:center}}
 .df h2{font-size:32px;line-height:1.05;font-weight:700}.df p{margin:10px 0 18px;max-width:48ch}.t2 .chips button{border-color:#fff}.t2 .chips [aria-pressed=true]{background:#fff;color:#a51a0e}.t1 .chips button{border-color:var(--ink)}
