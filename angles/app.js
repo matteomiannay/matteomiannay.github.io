@@ -15,7 +15,9 @@ const count = c => CH[c].lv.filter((_, l) => S.done[id(c, l)]).length;
 const chOpen = c => c <= S.open || count(c - 1) >= 4;
 const lvOpen = (c, l) => chOpen(c) && (l === 0 || !!S.done[id(c, l - 1)]);
 const pbOpen = i => i === 0 || PB[i - 1].tier !== PB[i].tier || !!S.pb[i] || !!S.pb[i - 1];
-const seen = c => COURS[c].filter((_, i) => S.cours[id(c, i)] >= NEX).length;
+// acquise par ses 3 mini-exercices, ou en finissant les 6 niveaux du thème
+const got = (c, i) => S.cours[id(c, i)] >= NEX || count(c) === CH[c].lv.length;
+const seen = c => COURS[c].filter((_, i) => got(c, i)).length;
 const hat = s => `<span class="hat">${s}<svg viewBox="0 0 100 20" preserveAspectRatio="none"><path d="M4 18 50 3 96 18" fill="none" stroke="currentColor" stroke-width="1.700" vector-effect="non-scaling-stroke"/></svg></span>`;
 const show = s => { for (const i of ['map', 'less', 'play']) $(i).hidden = i !== s; };
 
@@ -346,7 +348,7 @@ function example(c, i) { let s = 40 + c * 10 + i, q; while (!(q = puzzle({ ...CO
 function learn(c, i) {
   show('less'); p = null; S.cur = null; S.tab = 'cours'; lesson = c; save();
   $('less').innerHTML = `<div class="bar"><button data-home aria-label="Retour au cours"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M15 4 7 12l8 8"/></svg></button><b>${CH[c].t}</b></div><div>` +
-    COURS[c].map((q, n) => { const d = S.cours[id(c, n)] || 0; return `<section class="prop" id="prop-${n}"><div><svg class="f" data-n="${n}" role="img" aria-label="Exemple : ${q.t}"></svg><div><h2>${q.t}</h2><p>${q.s}</p><p class="why">Pourquoi ? ${q.w}</p><button class="go ${d >= NEX ? 'done' : ''}" data-ex="${n}">${d >= NEX ? 'Acquis ✓ Refaire 3 exercices' : d ? `Continuer : exercice ${d + 1} sur ${NEX}` : `S'exercer : ${NEX} exercices`}</button></div></div></section>`; }).join('') +
+    COURS[c].map((q, n) => { const d = got(c, n) ? NEX : S.cours[id(c, n)] || 0; return `<section class="prop" id="prop-${n}"><div><svg class="f" data-n="${n}" role="img" aria-label="Exemple : ${q.t}"></svg><div><h2>${q.t}</h2><p>${q.s}</p><p class="why">Pourquoi ? ${q.w}</p><button class="go ${d >= NEX ? 'done' : ''}" data-ex="${n}">${d >= NEX ? 'Acquis ✓ Refaire 3 exercices' : d ? `Continuer : exercice ${d + 1} sur ${NEX}` : `S'exercer : ${NEX} exercices`}</button></div></div></section>`; }).join('') +
     `</div><div class="after"><div><span>Pour continuer : les exercices sur ce thème</span><button class="big" data-th-go="${c}">Voir les niveaux</button></div></div>`;
   lessonFigs(); if (i !== undefined) $('prop-' + i).scrollIntoView(); else scrollTo(0, 0);
 }
