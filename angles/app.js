@@ -237,7 +237,7 @@ function account(mode = 'new', msg = '') {
 <form id="log"><label for="un">Pseudo</label><input id="un" name="username" minlength="2" maxlength="16" autocomplete="username" autocapitalize="none" spellcheck="false" required>
 <label for="pw">Mot de passe${nw ? ' (8 caractères au moins)' : ''}</label><input id="pw" name="password" type="password" ${nw ? 'minlength="8"' : ''} maxlength="72" autocomplete="${nw ? 'new-password' : 'current-password'}" required>
 <label class="see"><input type="checkbox" id="see"> Afficher le mot de passe</label>
-${nw ? '<p class="sm">Le pseudo et les scores sont visibles par tous : mieux vaut éviter son vrai nom. Choisissez un mot de passe qui ne sert nulle part ailleurs, et notez-le : aucune adresse e-mail n\'est demandée, il n\'y a donc pas de récupération automatique.</p>' : '<p class="sm">Mot de passe oublié ? Il faut écrire à l\'auteur du site, qui peut en attribuer un nouveau.</p>'}
+${nw ? '<p class="sm">Les pseudos et scores sont visibles par tous. Le mot de passe ne sert qu\'à vous permettre de vous reconnecter à votre compte, et n\'est pas accessible à l\'auteur du site.</p>' : '<p class="sm">Mot de passe oublié ? Il faut écrire à l\'auteur du site, qui peut en attribuer un nouveau.</p>'}
 <p id="err" role="alert">${msg}</p><div class="btns"><button class="big" id="ok">${nw ? 'Créer le compte' : 'Se connecter'}</button><button type="button" class="line" data-home="${S.tab}">Continuer sans compte</button></div></form></div></section>`;
   $('see').onchange = e => { $('pw').type = e.target.checked ? 'text' : 'password'; };
   $('log').onsubmit = async e => {
