@@ -7,7 +7,7 @@ window.COURS = [
   [
     pr('Angle plat', 'Deux angles adjacents qui forment un angle plat ont pour somme 180°.', 'Un demi-tour mesure 180°.', ['exterieur'], ['plat']),
     pr('Angles opposés par le sommet', 'Quand deux droites se coupent, les angles opposés par le sommet sont égaux.', 'Tous deux complètent le même angle à 180°.', ['papillon'], ['opp']),
-    pr('Somme des angles', 'Dans un triangle, la somme des trois angles vaut 180°.', 'Trace par un sommet la parallèle au côté opposé : les trois angles s\'y retrouvent côte à côte et forment un angle plat.', ['triangle'], ['tri']),
+    pr('Somme des angles', 'Dans un triangle, la somme des trois angles vaut 180°.', 'On trace par un sommet la parallèle au côté opposé : les trois angles s\'y retrouvent côte à côte et forment un angle plat.', ['triangle'], ['tri']),
     pr('Angle extérieur', 'Un angle extérieur d\'un triangle est égal à la somme des deux angles intérieurs qui ne lui sont pas adjacents.', 'Il complète à 180° le troisième angle du triangle, tout comme cette somme.', ['exterieur'], ['tri', 'plat'], two),
   ], [
     pr('Triangle isocèle', 'Si AB = AC, les angles en B et en C sont égaux. Un seul angle du triangle donne donc les deux autres.', 'La médiane issue de A découpe deux triangles superposables.', ['isoSimple'], ['iso']),
@@ -22,7 +22,7 @@ window.COURS = [
     pr('Triangle rectangle', 'Dans un triangle rectangle, les deux angles aigus ont pour somme 90°. Une hauteur en crée deux d\'un coup.', 'Il reste 180° − 90° à partager.', ['rectangleHauteur', 'deuxHauteurs'], ['tri'], { right: true }),
   ], [
     pr('Deux rayons, un isocèle', 'Si A et B sont sur un cercle de centre O, le triangle OAB est isocèle en O.', 'OA et OB sont deux rayons.', ['troisRayons'], ['iso']),
-    pr('Angle au centre', 'L\'angle au centre vaut le double de l\'angle inscrit qui intercepte le même arc. Si le sommet de l\'angle inscrit est sur le petit arc, c\'est l\'angle au centre rentrant (360° moins l\'autre) qui vaut le double.', 'Trace le diamètre issu du sommet de l\'angle inscrit : deux triangles isocèles apparaissent, et leurs angles extérieurs valent le double des angles à la base.', ['centre'], ['centre'], { match: /centre = 2/ }),
+    pr('Angle au centre', 'L\'angle au centre vaut le double de l\'angle inscrit qui intercepte le même arc. Si le sommet de l\'angle inscrit est sur le petit arc, c\'est l\'angle au centre rentrant (360° moins l\'autre) qui vaut le double.', 'On trace le diamètre issu du sommet de l\'angle inscrit : deux triangles isocèles apparaissent, et leurs angles extérieurs valent le double des angles à la base.', ['centre'], ['centre'], { match: /centre = 2/ }),
     pr('Angles inscrits', 'Deux angles inscrits qui interceptent le même arc sont égaux.', 'Ils valent tous deux la moitié du même angle au centre.', ['memeArc'], ['insc']),
     pr('Diamètre', 'Si [AB] est un diamètre et C un autre point du cercle, le triangle ABC est rectangle en C.', 'L\'angle au centre est plat : sa moitié mesure 90°.', ['diametre'], ['diam', 'tri'], two),
   ], [

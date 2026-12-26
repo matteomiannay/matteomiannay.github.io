@@ -1,7 +1,7 @@
 {
 const { CH, PB, G, puzzle, level, compile, mulberry, tools, legible, place } = Angles, $ = i => document.getElementById(i), RAD = Math.PI / 180;
-const TIER = ['Collège', 'Lycée', 'Olympiades'], KEY = 'chasse-angles-1', NEX = 3;
-const FRESH = { tab: 'cours', done: {}, open: 0, best: {}, cours: {}, pb: {}, mix: { tiers: [0], run: 0, best: 0, n: 0 }, cur: null, lev: 'M', scores: [], tries: {}, pseudo: '', mine: [], held: {}, queue: [] };
+const TIER = ['Facile', 'Intermédiaire', 'Difficile'], KEY = 'chasse-angles-1', NEX = 3;
+const FRESH = { tab: 'cours', sub: 'themes', done: {}, open: 0, best: {}, cours: {}, pb: {}, mix: { tiers: [0], run: 0, best: 0, n: 0 }, cur: null, lev: 'M', scores: [], tries: {}, pseudo: '', mine: [], held: {}, queue: [] };
 let S = structuredClone(FRESH), p = null, view = {}, focus = null, zoom = false, lesson = null;
 // mode essai : false = rien n'est lu ni enregistré, chaque ouverture repart de zéro ; true = progression gardée dans le navigateur
 const KEEP = true;
@@ -79,7 +79,7 @@ function thumb(svg, gen, seed, ratio) {
 }
 
 /* ---------- accueil : quatre menus ---------- */
-const TABS = [['cours', 'Cours'], ['themes', 'Thèmes'], ['mix', 'Applications'], ['pb', 'Problèmes'], ['defis', 'Défis']];
+const TABS = [['cours', 'Cours'], ['exos', 'Exercices'], ['pb', 'Problèmes'], ['defis', 'Défis']];
 const THUMB = ['cevienne', 'isoMediane', 'thales', 'incentre', 'centre', 'quadDiag', 'tangenteCorde', 'orthique'];
 function next() {
   for (let c = 0; c < CH.length; c++) if (chOpen(c)) for (let l = 0; l < 6; l++) if (lvOpen(c, l) && !S.done[id(c, l)]) return [c, l];
@@ -101,18 +101,18 @@ const PAGE = {
   themes: () => tiers(i => 'chs' + (i ? '' : ' four'), i => CH.map((C, c) => {
     if (C.tier !== i) return '';
     const o = chOpen(c), all = count(c) === 6, b = !o ? `<button class="line" data-test="${c}">Passer le test</button>` : all ? `<button class="line" data-inf="${c}">Sans fin</button>` : '';
-    return `<div class="ch">${fan(c)}<div class="row"><div><h3>${C.t}</h3><p>${!o ? `Finis 4 niveaux de «\u00a0${CH[c - 1].t}\u00a0» ou réussis le test` : all ? `Meilleure série sans faute : ${S.best[c] || 0}` : C.sub}</p></div>${b}</div></div>`;
+    return `<div class="ch">${fan(c)}<div class="row"><div><h3>${C.t}</h3><p>${!o ? `S'ouvre après 4 niveaux de «\u00a0${CH[c - 1].t}\u00a0» ou avec le test` : all ? `Meilleure série sans faute : ${S.best[c] || 0}` : C.sub}</p></div>${b}</div></div>`;
   }).join('')),
-  mix: () => `<section class="tier t0"><div class="wrap mix"><div><h2>Exercices en vrac</h2><p>Des exercices courts, tirés au hasard. À toi de reconnaître la propriété qui sert.</p>
+  mix: () => `<section class="tier t0"><div class="wrap mix"><div><h2>Exercices en vrac</h2><p>Des exercices courts, tirés au hasard. Le thème n'est pas indiqué : il faut reconnaître la propriété qui sert.</p>
 <div class="chips" role="group" aria-label="Notions tirées">${TIER.map((t, i) => `<button data-tier="${i}" aria-pressed="${S.mix.tiers.includes(i)}">${t}</button>`).join('')}</div>
 <button class="big" id="draw">Tirer un exercice</button><dl><div><dt>Résolus</dt><dd>${S.mix.n}</dd></div><div><dt>Série sans faute</dt><dd>${S.mix.run}</dd></div><div><dt>Record</dt><dd>${S.mix.best}</dd></div></dl></div>
 <div class="pic"><svg data-th="memeArc" data-seed="3" aria-hidden="true"></svg></div></div></section>`,
-  pb: () => tiers(() => 'cards', i => PB.map((q, n) => q.tier !== i ? '' : `<button class="card" data-pb="${n}" ${pbOpen(n) ? '' : 'disabled'}><svg data-th="${q.gens[0]}" data-seed="${n + 11}" aria-hidden="true"></svg><span><b>${q.t}</b>${S.pb[n] ? `<small class="s" role="img" aria-label="${S.pb[n]} étoiles sur 3">${star(S.pb[n])}</small>` : `<small>${pbOpen(n) ? 'À résoudre' : 'Résous le précédent'}</small>`}</span></button>`).join('')),
+  pb: () => tiers(() => 'cards', i => PB.map((q, n) => q.tier !== i ? '' : `<button class="card" data-pb="${n}" ${pbOpen(n) ? '' : 'disabled'}><svg data-th="${q.gens[0]}" data-seed="${n + 11}" aria-hidden="true"></svg><span><b>${q.t}</b>${S.pb[n] ? `<small class="s" role="img" aria-label="${S.pb[n]} étoiles sur 3">${star(S.pb[n])}</small>` : `<small>${pbOpen(n) ? 'À résoudre' : 'Après le précédent'}</small>`}</span></button>`).join('')),
 };
 /* ---------- défis : 30 séries numérotées, les mêmes pour tous, toujours ouvertes ----------
    Les points s'additionnent dans un classement général qui ne repart jamais à zéro.
    race : { kind: 'defi' | 'sprint', code, rk (compte), who, i, start, t0 (début de la figure), pen, err, skip, log (points) } */
-const LEV = { C: ['Collège', [0]], L: ['Lycée', [1]], O: ['Olympiades', [2]], M: ['Mélange', [0, 1, 2]] };
+const LEV = { C: ['Facile', [0]], L: ['Intermédiaire', [1]], O: ['Difficile', [2]], M: ['Mélange', [0, 1, 2]] };
 const SPRINT = 180, FIVE = 5, NB = 30, WORTH = [100, 200, 300];
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 1; };
@@ -167,12 +167,12 @@ async function sync() {
     while (S.queue.length) {
       const q = S.queue[0];
       try { await api('scores', { defi: q.k, pseudo: q.n, valeur: q.v, erreurs: q.e }); }
-      catch (e) { if (!/^4/.test(e.message)) throw e; note = e.message === '409' ? `${q.n} a déjà fait ce défi : son premier score reste. Si ce n'est pas toi, choisis un autre pseudo.` : 'Le classement a refusé ce score.'; }
+      catch (e) { if (!/^4/.test(e.message)) throw e; note = e.message === '409' ? `${q.n} a déjà fait ce défi : son premier score reste. En cas d'homonyme, il faut un autre pseudo.` : 'Le classement a refusé ce score.'; }
       S.queue.shift(); save();
     }
     const all = []; for (let o = 0; ; o += 1000) { const a = await api(`scores?select=defi,pseudo,valeur,erreurs&order=id.asc&limit=1000&offset=${o}`); all.push(...a); if (a.length < 1000) break; }
     LIVE = all.map(x => ({ k: String(x.defi), n: String(x.pseudo), v: +x.valeur || 0, e: +x.erreurs || 0 }));
-  } catch (e) { note = 'Classement en ligne injoignable pour l\'instant. Rien n\'est perdu : ton score sera envoyé à ta prochaine visite.'; }
+  } catch (e) { note = 'Classement en ligne injoignable pour l\'instant. Rien n\'est perdu : le score sera envoyé à la prochaine visite.'; }
   paint();
 }
 // k = 'tout' : total des défis ; sinon le meilleur score de chacun à ce défi ou ce sprint
@@ -187,7 +187,7 @@ function ranking(k) {
 }
 function rows(k, n) {
   const a = ranking(k), me = low(S.pseudo), i = a.findIndex(x => x.w === me), no = x => a.findIndex(y => y.v === x.v && (y.e || 0) === (x.e || 0)) + 1;
-  if (!a.length) return `<p class="nil">Encore personne. À toi d'ouvrir le bal !</p>`;
+  if (!a.length) return `<p class="nil">Encore personne au classement.</p>`;
   const li = (x, j) => `<li class="${j === i ? 'me' : ''}"><i>${no(x)}</i><span>${esc(x.n)}</span><small>${k === 'tout' ? pl(x.c, 'défi') : x.e ? pl(x.e, 'erreur') : 'sans erreur'}</small><b>${k.startsWith('sprint') ? pl(x.v, 'figure') : x.v + ' pts'}</b></li>`;
   return `<ol class="rk">${a.slice(0, n).map(li).join('')}${i >= n ? li(a[i], i) : ''}</ol>`;
 }
@@ -206,7 +206,7 @@ function finish(r) {
   S.cur = null; S.tab = 'defis'; p = null; lesson = null; save(); show('less'); scrollTo(0, 0);
   const nx = !sp && Array.from({ length: NB }, (_, j) => (+r.code + j) % NB + 1).find(n => !played('defi-' + n, r.who));
   $('less').innerHTML = `<div class="bar"><button data-home="defis" aria-label="Retour aux défis"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M15 4 7 12l8 8"/></svg></button><b>${nameOf(r)}</b></div>
-<section class="res"><div><p>${sp ? 'Figures résolues' : 'Points gagnés'}</p><strong>${v}</strong><p>${r.err ? pl(r.err, 'erreur') : 'Aucune erreur'}${r.skip ? `, ${pl(r.skip, 'figure')} passée${r.skip > 1 ? 's' : ''}` : ''}. ${sp ? rec ? old ? 'Nouveau record !' : 'Premier sprint enregistré !' : v ? `Ton record reste à ${old.v}.` : '' : !r.rk ? 'Entraînement : ton premier score reste au classement.' : v ? `Bien joué, ${esc(r.who)} !` : ''}</p>
+<section class="res"><div><p>${sp ? 'Figures résolues' : 'Points gagnés'}</p><strong>${v}</strong><p>${r.err ? pl(r.err, 'erreur') : 'Aucune erreur'}${r.skip ? `, ${pl(r.skip, 'figure')} passée${r.skip > 1 ? 's' : ''}` : ''}. ${sp ? rec ? old ? 'Nouveau record !' : 'Premier sprint enregistré !' : v ? `Le record reste à ${old.v}.` : '' : !r.rk ? 'Entraînement : le premier score reste au classement.' : v ? `Bien joué, ${esc(r.who)} !` : ''}</p>
 <div class="btns">${sp ? `<button class="big" data-race="sprint">Rejouer</button>` : nx ? `<button class="big" data-race="defi" data-n="${nx}">Défi ${nx}</button>` : ''}<button class="line" data-home="defis">Tous les défis</button></div></div></section>
 <section class="tier t1"><div class="wrap duo top">${sp ? '' : `<div><h2 class="cl">Classement général</h2>${board('tout', 20)}</div>`}<div><h2 class="cl">${nameOf(r)}</h2>${board(k, 20)}</div></div><p class="wrap note" role="status"></p></section>`;
   pull();
@@ -216,16 +216,16 @@ setInterval(() => { // le chrono tourne même si la page est rechargée
   if (r.kind === 'sprint' && left(r) <= 0) return finish(r);
   $('stars').textContent = face(r);
 }, 250);
-PAGE.defis = () => { pull(); return `<section class="tier t0"><div class="wrap duo top"><div class="df"><label for="pseudo">Ton pseudo, toujours le même</label><input id="pseudo" maxlength="16" autocomplete="nickname" value="${esc(S.pseudo)}"><p id="bad" role="status"></p>
-<h2>30 défis à points</h2><p>Chaque défi compte 5 figures, les mêmes pour tous. Une figure vaut 100, 200 ou 300 points selon le niveau. Elle perd 1 point par seconde et 10 par erreur, mais jamais plus de la moitié. Seul ton premier essai compte, et tout s'additionne.</p></div><div><h2 class="cl">Classement général</h2>${board('tout', 10)}<p class="note" role="status">${note}</p></div></div><div class="wrap" id="grid">${tiles()}</div></section>
-<section class="tier t1"><div class="wrap duo"><div class="df"><h2>Sprint de 3 minutes</h2><p>Résous le plus de figures possible. Une erreur ou une figure passée coûte 10 s. Rejoue autant que tu veux : on garde ton record.</p><div class="chips" role="group" aria-label="Niveau">${Object.keys(LEV).map(k => `<button data-lev="${k}" aria-pressed="${S.lev === k}">${LEV[k][0]}</button>`).join('')}</div><button class="big" data-race="sprint">Lancer le sprint</button></div><div><h2 class="cl">Records, ${LEV[S.lev][0].toLowerCase()}</h2>${board('sprint-' + S.lev, 10)}</div></div></section>
-<section class="tier t2"><div class="wrap"><p>${NET ? 'Ton pseudo et tes scores sont visibles par tous les joueurs : n\'écris pas ton vrai nom.' : 'Ce classement réunit les joueurs de cet appareil.'}</p></div></section>`; };
+PAGE.defis = () => { pull(); return `<section class="tier t0"><div class="wrap duo top"><div class="df"><label for="pseudo">Pseudo</label><input id="pseudo" maxlength="16" autocomplete="nickname" value="${esc(S.pseudo)}"><p id="bad" role="status"></p>
+<h2>30 défis à points</h2><p>Chaque défi compte 5 figures, les mêmes pour tous. Une figure vaut 100, 200 ou 300 points selon le niveau. Elle perd 1 point par seconde et 10 par erreur, mais jamais plus de la moitié. Seul le premier essai compte, et tout s'additionne sous un même pseudo.</p></div><div><h2 class="cl">Classement général</h2>${board('tout', 10)}<p class="note" role="status">${note}</p></div></div><div class="wrap" id="grid">${tiles()}</div></section>
+<section class="tier t1"><div class="wrap duo"><div class="df"><h2>Sprint de 3 minutes</h2><p>Le but : résoudre le plus de figures possible. Une erreur ou une figure passée coûte 10 s. Le nombre d'essais est libre, seul le record est gardé.</p><div class="chips" role="group" aria-label="Niveau">${Object.keys(LEV).map(k => `<button data-lev="${k}" aria-pressed="${S.lev === k}">${LEV[k][0]}</button>`).join('')}</div><button class="big" data-race="sprint">Lancer le sprint</button></div><div><h2 class="cl">Records, ${LEV[S.lev][0].toLowerCase()}</h2>${board('sprint-' + S.lev, 10)}</div></div></section>
+<section class="tier t2"><div class="wrap"><p>${NET ? 'Le pseudo et les scores sont visibles par tous les joueurs : mieux vaut éviter son vrai nom.' : 'Ce classement réunit les joueurs de cet appareil.'}</p></div></section>`; };
 let asked = '';
 function launch(g) {
   const stop = t => { $('bad').textContent = t; $('pseudo').focus(); $('pseudo').scrollIntoView({ block: 'center' }); }, me = low(S.pseudo);
-  if (!S.pseudo) return stop('Choisis d\'abord un pseudo.');
+  if (!S.pseudo) return stop('Il faut d\'abord un pseudo.');
   if (!S.mine.includes(me)) { // pseudo nouveau sur cet appareil : est-il déjà pris ?
-    if (asked !== me && data().some(x => low(x.n) === me)) { asked = me; return stop('Ce pseudo est déjà au classement. Si c\'est le tien, relance ; sinon, choisis-en un autre.'); }
+    if (asked !== me && data().some(x => low(x.n) === me)) { asked = me; return stop('Ce pseudo est déjà au classement. Si c\'est le vôtre, relancez ; sinon, choisissez-en un autre.'); }
     S.mine.push(me); save();
   }
   const n = g.dataset.n, q = 'defi-' + n + '|' + low(S.pseudo), h = S.held[q];
@@ -233,8 +233,9 @@ function launch(g) {
   n ? race('defi', n) : race('sprint', S.lev);
 }
 $('tiers').addEventListener('input', e => { if (e.target.id === 'pseudo') { S.pseudo = e.target.value.trim(); $('bad').textContent = ''; save(); paint(); } });
+PAGE.exos = () => `<div class="sub"><div role="group" aria-label="Type d'exercices">${[['themes', 'Par thème'], ['mix', 'En vrac']].map(([k, t]) => `<button data-sub="${k}" aria-pressed="${S.sub === k}">${t}</button>`).join('')}</div></div>` + PAGE[S.sub]();
 function map(tab) {
-  if (tab) S.tab = tab; show('map'); p = null; S.cur = null; lesson = null; save();
+  if (tab) S.tab = tab; if (S.tab === 'themes' || S.tab === 'mix') { S.sub = S.tab; S.tab = 'exos'; } show('map'); p = null; S.cur = null; lesson = null; save();
   $('tabs').innerHTML = TABS.map(([k, t]) => `<button role="tab" id="tab-${k}" data-tab="${k}" aria-selected="${S.tab === k}">${t}</button>`).join('');
   $('tiers').innerHTML = PAGE[S.tab]();
   document.querySelectorAll('[data-th]').forEach(s => thumb(s, s.dataset.th, +s.dataset.seed, s.closest('.pic') ? 1.3 : 1.15));
@@ -251,7 +252,7 @@ function learn(c, i) {
   show('less'); p = null; S.cur = null; S.tab = 'cours'; lesson = c; save();
   $('less').innerHTML = `<div class="bar"><button data-home aria-label="Retour au cours"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M15 4 7 12l8 8"/></svg></button><b>${CH[c].t}</b></div><div>` +
     COURS[c].map((q, n) => { const d = S.cours[id(c, n)] || 0; return `<section class="prop" id="prop-${n}"><div><svg class="f" data-n="${n}" role="img" aria-label="Exemple : ${q.t}"></svg><div><h2>${q.t}</h2><p>${q.s}</p><p class="why">Pourquoi ? ${q.w}</p><button class="go ${d >= NEX ? 'done' : ''}" data-ex="${n}">${d >= NEX ? 'Acquis ✓ Refaire 3 exercices' : d ? `Continuer : exercice ${d + 1} sur ${NEX}` : `S'exercer : ${NEX} exercices`}</button></div></div></section>`; }).join('') +
-    `</div><div class="after"><div><span>À toi de chasser : les exercices sur ce thème</span><button class="big" data-th-go="${c}">Voir les niveaux</button></div></div>`;
+    `</div><div class="after"><div><span>Pour continuer : les exercices sur ce thème</span><button class="big" data-th-go="${c}">Voir les niveaux</button></div></div>`;
   lessonFigs(); if (i !== undefined) $('prop-' + i).scrollIntoView(); else scrollTo(0, 0);
 }
 function lessonFigs() {
@@ -284,7 +285,7 @@ function start(mode, c, l, keep) {
   if (document.activeElement) document.activeElement.blur(); // sinon Entrée reste sur le bouton qui vient d'être touché
   show('play'); $('pad').hidden = false; $('win').hidden = true; panel(false); scrollTo(0, 0);
   $('again').hidden = mode === 'race'; title(); $('data').innerHTML = facts().map(x => `<span>${x}</span>`).join('');
-  say(mode === 'test' ? 'Une seule étoile perdue est permise.' : mode === 'pb' || mode === 'race' || !next() || next()[0] ? 'Trouve l\'angle rouge.' : 'Trouve l\'angle rouge. Tu peux aussi toucher les autres angles pour noter leurs valeurs.');
+  say(mode === 'test' ? 'Une seule étoile perdue est permise.' : mode === 'pb' || mode === 'race' || !next() || next()[0] ? 'Angle cherché : le rouge.' : 'Angle cherché : le rouge. Toucher un autre angle permet de noter aussi sa valeur.');
   draw(); if (S.cur.won) win();
 }
 function title() {
@@ -348,7 +349,7 @@ $('fig').onclick = e => {
     let [a, z] = [c.i, c.j]; if ((rs[z].d - rs[a].d + 360) % 360 > 180) [a, z] = [z, a];
     const u = j === a ? ok(i, z) : i === z ? ok(a, j) : null; if (u) pick = u;
   }
-  p.sel = pick; p.inp = ''; panel(false); say(known(pick) ? 'Cet angle est connu.' : pick === p.target ? 'C\'est l\'angle cherché.' : 'Touche un secteur voisin pour agrandir l\'angle.'); draw();
+  p.sel = pick; p.inp = ''; panel(false); say(known(pick) ? 'Cet angle est connu.' : pick === p.target ? 'C\'est l\'angle cherché.' : 'Toucher un secteur voisin agrandit l\'angle.'); draw();
 };
 
 /* ---------- saisie ---------- */
@@ -367,7 +368,7 @@ function press(k) {
 }
 function check() {
   const k = p.sel, v = +p.inp, n = p.N[k]; p.inp = '';
-  if (!n || Math.abs(n.v - Math.round(n.v)) > 1e-4) { say('Cet angle ne sert pas ici : essaies-en un autre.'); return draw(); }
+  if (!n || Math.abs(n.v - Math.round(n.v)) > 1e-4) { say('Cet angle ne sert pas ici.'); return draw(); }
   if (v !== Math.round(n.v)) {
     S.cur.miss++; if (S.cur.race) { S.cur.race.err++; S.cur.race.pen += 10; } save(); say(`${name(k)} ne vaut pas ${v}°${S.cur.race ? S.cur.race.kind === 'sprint' ? ' : 10 s de moins' : ' : 10 points de moins' : ''}.`, 'no'); draw();
     $('val').removeAttribute('data-shake'); void $('val').offsetWidth; $('val').setAttribute('data-shake', ''); return;
@@ -383,18 +384,18 @@ function put(k) {
 /* ---------- indications déblocables ---------- */
 const RULE = { plat: 'angle plat', opp: 'angles opposés par le sommet', tri: 'somme des angles d\'un triangle', adj: 'angles adjacents', tour: 'tour complet autour d\'un point', iso: 'triangle isocèle', equi: 'triangle équilatéral', isoR: 'réciproque du triangle isocèle', par: 'parallèles et sécante', bis: 'bissectrice', insc: 'angles inscrits', centre: 'angle au centre', diam: 'angle inscrit dans un demi-cercle', quad: 'quadrilatère inscrit', tang: 'angle tangente-corde', rayon: 'tangente perpendiculaire au rayon', cocy: 'réciproque : points cocycliques' };
 const IDEA = [
-  ['cocy', 'Un cercle utile n\'est pas dessiné. Cherche un segment vu sous le même angle depuis deux points, ou deux angles opposés qui font 180° (deux angles droits, par exemple).'],
-  ['isoR', 'Un triangle isocèle se cache : cherche deux angles égaux dans un même triangle, puis sers-toi des longueurs.'],
+  ['cocy', 'Un cercle utile n\'est pas dessiné. Il faut chercher un segment vu sous le même angle depuis deux points, ou deux angles opposés qui font 180° (deux angles droits, par exemple).'],
+  ['isoR', 'Un triangle isocèle se cache : deux angles égaux dans un même triangle le trahissent. Les longueurs font le reste.'],
   ['tang', 'Au point de contact, l\'angle entre la tangente et une corde se retrouve sur le cercle, de l\'autre côté de la corde.'],
   ['rayon', 'Un rayon mené au point de contact donne un angle droit.'],
-  ['centre', 'Le centre est une aide : compare l\'angle au centre et l\'angle inscrit qui regardent la même corde. Deux rayons donnent aussi un triangle isocèle.'],
-  ['quad', 'Quatre points d\'un même cercle forment un quadrilatère : regarde ses angles opposés.'],
-  ['insc', 'Choisis une corde et cherche tous les points du cercle qui la regardent sous le même angle.'],
-  ['equi', 'Un triangle équilatéral donne trois angles de 60° sans rien demander. Suis ensuite les longueurs égales.'],
+  ['centre', 'Le centre est une aide : l\'angle au centre et l\'angle inscrit qui regardent la même corde sont liés. Deux rayons donnent aussi un triangle isocèle.'],
+  ['quad', 'Quatre points d\'un même cercle forment un quadrilatère : ses angles opposés sont liés.'],
+  ['insc', 'Une même corde est vue sous le même angle depuis plusieurs points du cercle : lesquels ?'],
+  ['equi', 'Un triangle équilatéral donne trois angles de 60° sans rien demander. Les longueurs égales donnent la suite.'],
   ['bis', 'Une bissectrice permet de passer d\'une moitié à l\'angle entier, et inversement.'],
-  ['par', 'Suis une sécante : elle transporte l\'angle d\'une parallèle à l\'autre.'],
-  ['iso', 'Repère les longueurs égales : un seul angle suffit pour connaître tout le triangle isocèle.'],
-  ['', 'Cherche un triangle dont tu connais déjà deux angles.']];
+  ['par', 'Une sécante transporte l\'angle d\'une parallèle à l\'autre.'],
+  ['iso', 'Les longueurs égales sont la clé : un seul angle suffit pour connaître tout le triangle isocèle.'],
+  ['', 'L\'un des triangles de la figure a déjà deux angles connus, ou presque.']];
 function tips() {
   const rs = new Set(p.steps.map(k => p.N[k].r)), T = S.cur.tips, st = p.steps.find(k => p.M.A[k] && !S.cur.found.includes(k)), n = p.N[st];
   const why = n.par.filter(x => !p.M.A[x] && p.N[x].par).map(x => p.N[x].why).concat(n.why).join(', puis '), L = [];
@@ -472,7 +473,8 @@ const tap = e => {
   if (q && !q.disabled) start('pb', +q.dataset.pb, 0);
   if (r) { const n = +r.dataset.tier, a = S.mix.tiers; S.mix.tiers = a.includes(n) ? a.length > 1 ? a.filter(x => x !== n) : a : [...a, n]; const y = scrollY; map(); scrollTo(0, y); }
   if (at('#draw')) mix();
-  const g = at('[data-race]'), v = at('[data-lev]');
+  const g = at('[data-race]'), v = at('[data-lev]'), b = at('[data-sub]');
+  if (b) { S.sub = b.dataset.sub; const y = scrollY; map(); scrollTo(0, y); }
   if (v) { S.lev = v.dataset.lev; const y = scrollY; map(); scrollTo(0, y); }
   if (g) launch(g);
 };
