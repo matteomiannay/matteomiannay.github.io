@@ -1,0 +1,30 @@
+/* Habillage « Revue » : le jeu aux couleurs et aux polices du site.
+   Tout est préfixé par html.revue ; retirer cette classe rend le design d'origine. */
+html.revue{--blue:#FBFAF7;--paper:#FBFAF7;--ink:#14141A;--ink2:#14141A;--soft:#5B5B66;--line:#DAD7CE;--wb:#2440E6;--yel:#F2B71F;--red:#D5311F;--key:#EFEDE6;--f0:#2440E6;--f2:#14141A;--f3:#fff;--serif:'Instrument Serif',Georgia,serif}
+html.revue body{font-family:Inter,system-ui,sans-serif;font-size:16px;line-height:1.6}
+html.revue :focus-visible{outline-color:#2440E6}
+.retour{display:none}
+html.revue .retour{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px 24px;padding:18px max(5vw,20px);border-bottom:1px solid #E4E2DC;font-size:15px}.retour a{color:inherit;text-decoration:none;padding:4px 0}.retour a:hover{color:#2440E6}.retour .brand{font:400 26px/1 var(--serif)}
+.retour div{display:flex;flex-wrap:wrap;gap:4px 26px}.retour [aria-current]{border-bottom:1px solid var(--ink)}
+html.revue #map .hero,html.revue nav,html.revue .bar,html.revue .foot{background:var(--paper);color:var(--ink)}
+html.revue .hero h1{font:italic 400 clamp(50px,9vw,104px)/.95 var(--serif);letter-spacing:-.02em}
+html.revue nav{border-top:0;border-bottom:1px solid var(--ink)}html.revue nav button{color:var(--ink);font-weight:500}
+html.revue nav button[aria-selected=true]{background:none;color:#2440E6;box-shadow:inset 0 -3px #2440E6}
+html.revue :is(.cta,.big,.line,.prop .go,.act button,.foot button,.chips button,.ans button){border-radius:999px;font-weight:500}
+html.revue :is(.cta,.big){background:var(--ink);color:var(--paper)}html.revue :is(.cta,.big):hover{background:#2440E6;color:#fff}
+html.revue :is(.line,.chips button,.foot button,.act button){border-width:1px}
+html.revue .tier{background:none;color:var(--ink);border-bottom:1px solid var(--ink)}
+html.revue :is(.tier>h2,.mix h2,.df h2,.cl,.prop h2,#win h2){font-family:var(--serif);font-weight:400;font-size:38px;line-height:1.05}
+html.revue :is(.ch h3,.wrap h3){font-family:var(--serif);font-weight:400;font-size:28px}
+html.revue .chips button{border-color:var(--line);background:#fff}html.revue .chips [aria-pressed=true]{background:#2440E6;border-color:#2440E6;color:#fff}
+html.revue .card{border:1px solid var(--line);border-radius:16px;background:#fff}html.revue .card:not([disabled]):hover{border-color:var(--ink)}html.revue .card span{border-top:1px solid var(--line)}html.revue .card b{font:400 22px/1.15 var(--serif)}html.revue .card small{font-size:14px}
+html.revue .mix .pic{border:1px solid var(--line);border-radius:16px;background:#fff}html.revue .mix dd{font:400 52px/1 var(--serif)}
+html.revue .tiles button{border:1px solid var(--line);border-radius:12px;background:#fff}html.revue .tiles button:hover{border-color:var(--ink)}html.revue .tiles b{font:400 27px/1 var(--serif)}html.revue .tiles .on{background:#2440E6;border-color:#2440E6;color:#fff}
+html.revue :is(input,textarea){border:1px solid var(--line);border-radius:12px;background:#fff}
+html.revue .rk{border-top:1px solid var(--ink)}html.revue .rk li{border-color:var(--line);font-size:16px}html.revue .rk i{color:#2440E6;font-weight:500}html.revue .rk b{font-weight:600}html.revue .rk .me{background:#E8EBFD}
+html.revue .res{background:none;color:var(--ink);border-bottom:1px solid var(--ink)}html.revue .res strong{font-family:var(--serif);font-weight:400;color:#2440E6}
+html.revue .bar{border-bottom:1px solid var(--ink)}html.revue .bar b{font:400 24px/1 var(--serif)}html.revue .bar span{color:#2440E6}
+html.revue .prop{border-bottom:1px solid var(--line)}html.revue .prop .go.done{border-width:1px}html.revue .after{background:none;color:var(--ink)}
+html.revue .ans{border-top-width:1px;font-weight:500}html.revue .keys button{border-radius:12px}html.revue .act .p{background:var(--ink);border-color:var(--ink)}html.revue #zoom{border-radius:12px;border-width:1px}
+html.revue #win h2 span{color:#2440E6}html.revue .foot{border:0}
+html.revue .nm,html.revue .hat{font-family:var(--serif);font-weight:400}html.revue .vl{font-family:Inter,sans-serif}
